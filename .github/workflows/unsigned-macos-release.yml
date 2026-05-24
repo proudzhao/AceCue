@@ -1,0 +1,85 @@
+name: Unsigned macOS Release Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - public-main
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-macos-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-unsigned-macos:
+    name: Build unsigned macOS app
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    env:
+      CARGO_TERM_COLOR: always
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build unsigned Tauri app
+        run: npm run tauri build
+
+      - name: Package unsigned artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          if [ -d "src-tauri/target/release/bundle/macos/AceCue.app" ]; then
+            ditto -c -k --sequesterRsrc --keepParent \
+              "src-tauri/target/release/bundle/macos/AceCue.app" \
+              "artifacts/AceCue-unsigned-macos-${GITHUB_SHA}.zip"
+          fi
+
+          if compgen -G "src-tauri/target/release/bundle/dmg/*.dmg" > /dev/null; then
+            cp src-tauri/target/release/bundle/dmg/*.dmg artifacts/
+          fi
+
+          if [ -z "$(find artifacts -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+            echo "No macOS bundle artifacts were produced." >&2
+            exit 1
+          fi
+
+      - name: Upload unsigned macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: acecue-unsigned-macos-${{ github.sha }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
