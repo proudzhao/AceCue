@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - public-main
+      - main
     tags:
       - "v*"
 

@@ -79,7 +79,7 @@ This branch includes a GitHub Actions workflow that builds unsigned macOS artifa
 The workflow runs on:
 
 - manual `workflow_dispatch`
-- pushes to `public-main`
+- pushes to the GitHub `main` branch
 - tags matching `v*`
 
 Artifacts are uploaded to the workflow run and are explicitly unsigned. They are not notarized and may require users to bypass macOS Gatekeeper warnings.
